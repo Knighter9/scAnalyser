@@ -1,0 +1,12 @@
+const fs=require('node:fs'), path=require('node:path'),crypto=require('node:crypto');
+const [target,bundle]=process.argv.slice(2);
+const ext={nsis:'exe',deb:'deb',dmg:'dmg'}[bundle];
+const dir=path.join('src-tauri','target','release','bundle',bundle);
+const files=fs.readdirSync(dir).filter(f=>f.endsWith('.'+ext));
+if(files.length!==1)throw Error('Expected one installer in '+dir);
+const name='scVizIt-'+require('../package.json').version+'-'+target+'.'+ext;
+const data=fs.readFileSync(path.join(dir,files[0]));
+if(!data.length)throw Error('Empty installer');
+fs.mkdirSync('dist',{recursive:true});
+fs.writeFileSync('dist/'+name,data);
+fs.writeFileSync('dist/'+name+'.sha256',crypto.createHash('sha256').update(data).digest('hex')+'  '+name+'\n');

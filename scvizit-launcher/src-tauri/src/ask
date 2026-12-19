@@ -1,0 +1,13 @@
+#!/bin/bash
+exec /usr/bin/osascript - "$1" "${SSH_ASKPASS_PROMPT:-}" <<'APPLE'
+on run argv
+    set question to item 1 of argv
+    if item 2 of argv is "confirm" or question contains "yes/no" then
+        display dialog (question & return & return & "Verify this fingerprint with BioHPC before trusting it.") buttons {"Cancel", "Trust verified key"} default button "Cancel" cancel button "Cancel" with title "scVizIt • SSH host verification"
+        return "yes"
+    end if
+    set reply to display dialog question default answer "" with hidden answer buttons {"Cancel", "Continue"} default button "Continue" with title "scVizIt • BioHPC sign-in" giving up after 120
+    if gave up of reply then error number -128
+    return text returned of reply
+end run
+APPLE

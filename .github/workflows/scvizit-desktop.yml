@@ -1,0 +1,51 @@
+name: scVizIt desktop pilot
+on:
+  push:
+    branches: ['scvizit/desktop-pilot']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-2025, target: Windows-x64, bundle: nsis}
+          - {os: macos-15, target: macOS-arm64, bundle: dmg}
+          - {os: macos-15-intel, target: macOS-x64, bundle: dmg}
+          - {os: ubuntu-22.04, target: Linux-x64, bundle: deb}
+          - {os: ubuntu-24.04-arm, target: Linux-arm64, bundle: deb}
+    defaults:
+      run:
+        working-directory: scvizit-launcher
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - run: rustup update stable --no-self-update
+      - run: rustup default stable
+      - run: node --check ui/auth.js
+      - run: node tests/ui.cjs
+      - if: runner.os != 'Windows'
+        run: bash tests/session.sh
+      - run: npm install --no-audit --no-fund
+      - run: cargo test --release --manifest-path src-tauri/Cargo.toml
+      - run: npm run tauri -- build --bundles ${{ matrix.bundle }}
+      - run: node tools/stage.cjs ${{ matrix.target }} ${{ matrix.bundle }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scVizIt-${{ matrix.target }}
+          path: scvizit-launcher/dist/
+          if-no-files-found: error
+          retention-days: 30

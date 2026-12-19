@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>scVizIt Launcher</title><link rel="stylesheet" href="style.css"><script defer src="main.js"></script></head>
+<body>
+<header><h1>scViz<span>It</span></h1><div>UTSW BioHPC</div></header>
+<main>
+<section><h2>BioHPC account</h2>
+<details id="site"><summary>BioHPC installation</summary>
+<label for="helper">Shared helper path from your lab</label>
+<input id="helper" spellcheck="false" placeholder="/…/bin/scvizit_v3.sh">
+<p>Use only the path supplied by your lab administrator. Saved locally after connection.</p></details>
+<form><label for="user">Institutional HPC username</label>
+<div class="row"><input id="user" placeholder="BioHPC username" autocomplete="username" required maxlength="32" spellcheck="false" autocapitalize="off"><button id="connect">Connect</button></div>
+</form>
+<p id="hint">Use the UTSW network or VPN. SSH will prompt you to sign in.</p>
+</section>
+<section>
+<div class="row"><h2 id="section">scVizIt session</h2><button class="link" id="refresh" disabled>Refresh</button></div>
+<div id="status" role="status">Disconnected</div>
+<p id="info">Connect to check for an existing session.</p>
+<div id="resources" hidden>
+<div class="choices">
+<label>SLURM queue<select id="queue"></select></label>
+<label>Memory<select id="memory"></select></label>
+<label>CPUs<select id="cpus"></select></label>
+</div>
+<p>One compute node · 4-hour limit</p>
+<p id="capacity"></p></div>
+<p id="allocation" hidden></p>
+<button id="primary" disabled>Launch scVizIt</button>
+<button id="direct" class="link" hidden>Use separate compute-node sign-in</button>
+<button class="link" id="end" hidden>End session</button>
+<div id="confirm" hidden><p id="question"></p><div class="row"><button id="cancel">Keep session</button><button id="stop">End session</button></div></div>
+<p id="error" role="alert" hidden></p>
+</section>
+</main>
+<footer>Closing the launcher disconnects the browser and leaves the job running.<span>UTSW pilot · 0.5</span></footer>
+<dialog id="auth"><form id="authform" autocomplete="off">
+<h2 id="title"></h2><p id="message"></p><div id="fields"></div>
+<div class="row"><button type="button" id="dismiss">Cancel</button><button id="accept">Continue</button></div>
+</form></dialog><script src="auth.js"></script></body></html>
