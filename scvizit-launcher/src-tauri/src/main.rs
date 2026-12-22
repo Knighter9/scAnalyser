@@ -6,9 +6,5 @@ fn main(){
     #[cfg(not(target_os="macos"))] native::launch();
 }
 
-fn helper_path(raw:&str)->Result<&str,String>{
-    if raw.starts_with('/') && raw.ends_with("/bin/scvizit_v3.sh") && raw.len()<=480
-        && !raw.contains("..") && raw.bytes().all(|b| b.is_ascii_alphanumeric()||b"/.-_".contains(&b)){
-        Ok(raw)
-    } else {Err("Use the absolute scVizIt helper path from your lab.".into())}
-}
+// Site configuration for the UTSW desktop client.
+const HELPER: &str = "/archive/CRI/Morrison_lab/shared/software/scVizIt/bin/scvizit_v3.sh";

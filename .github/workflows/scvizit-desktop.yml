@@ -2,6 +2,7 @@ name: scVizIt desktop pilot
 on:
   push:
     branches: ['scvizit/desktop-pilot']
+    tags: ['scvizit-v0.6.0']
   workflow_dispatch:
 permissions:
   contents: read
@@ -49,3 +50,31 @@ jobs:
           path: scvizit-launcher/dist/
           if-no-files-found: error
           retention-days: 30
+  release:
+    if: github.ref == 'refs/tags/scvizit-v0.6.0'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: scVizIt-*
+          merge-multiple: true
+          path: installers
+      - name: Verify and prepare draft
+        working-directory: installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for suffix in Windows-x64.exe macOS-arm64.dmg macOS-x64.dmg Linux-x64.deb Linux-arm64.deb; do
+            file="scVizIt-0.6.0-$suffix"
+            test -s "$file"
+            sha256sum -c "$file.sha256"
+          done
+          cat *.sha256 > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "scVizIt Launcher 0.6.0 for UTSW BioHPC" \
+            --notes "UTSW pilot. Connect on the institutional network or VPN using your own account. The shared installation is configured automatically. These builds lack institutional signing and Apple notarization." \
+            *.exe *.dmg *.deb SHA256SUMS.txt

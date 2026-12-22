@@ -1,7 +1,5 @@
 const el = id => document.getElementById(id);
 let tiers=[];
-el('helper').value=localStorage.getItem('sharedHelper')||'';
-el('site').open=!el('helper').value;
 function fill(id, values, preferred){
   const field=el(id);
   field.replaceChildren(...values.map(v=>new Option(v,v)));
@@ -38,7 +36,7 @@ function draw(progress=''){
   const off=state==='OFF', active=['READY','OPEN'].includes(state);
   el('connect').textContent=off?'Connect to HPC':'Disconnect';
   el('connect').className=off?'':'secondary';
-  el('helper').disabled=el('user').disabled=!off||busy;
+  el('user').disabled=!off||busy;
   el('connect').disabled=busy||confirming;
   el('refresh').disabled=off||busy||confirming;
   el('hint').textContent=off?'Use the UTSW network or VPN. SSH will prompt you to sign in.':'Connected through nucleus.biohpc.swmed.edu';
@@ -50,9 +48,9 @@ function draw(progress=''){
   el('allocation').hidden=!allocation||!job;
   el('allocation').textContent=allocation;
   el('info').textContent=off?'Connect to check for an existing session.':!job?last||'No active scVizIt job. Choose your resources below.':['Job '+job,node,port?'127.0.0.1:'+port:''].filter(Boolean).join('  ·  ');
-  el('primary').disabled=busy||confirming||failed||(!active&&state!=='IDLE');
+  el('primary').disabled=busy||confirming||(!active&&(failed||state!=='IDLE'));
   el('primary').textContent=active?'Open scVizIt in browser':job?'Waiting for session…':'Launch scVizIt';
-  el('direct').hidden=!(failed&&active&&!busy&&!confirming);
+  el('relay').hidden=!(failed&&active&&!busy&&!confirming);
   el('end').hidden=confirming||!job||['COMPLETING','STOPPING'].includes(state);
   el('end').disabled=busy||failed;
   el('confirm').hidden=!confirming;
@@ -61,18 +59,13 @@ function draw(progress=''){
 }
 async function act(action){
   if(busy)return;
-  const helper=el('helper').value.trim();
-  if(!/^\/[a-zA-Z0-9_.\/-]+\/bin\/scvizit_v3\.sh$/.test(helper)||helper.includes('..')){
-    el('site').open=true;el('error').textContent='Enter the shared helper path from your lab.';el('error').hidden=false;return;
-  }
   const user=el('user').value.trim();
   if(!/^[a-zA-Z][a-zA-Z0-9_]{1,31}$/.test(user)){el('error').textContent='Enter your BioHPC username.';el('error').hidden=false;return}
   busy=true;confirming=false;failed=false;el('error').hidden=true;
   draw(({connect:'Connecting to BioHPC…',open:'Connecting through BioHPC…',direct:'Signing in to the compute node…',start:'Submitting job…',end:'Ending session…',disconnect:'Disconnecting…'})[action]);
   try{
     const resources=['queue','memory','cpus'].map(k=>el(k).value).join(':');
-    const result=await window.__TAURI__.core.invoke('session',{action,user,job,resources,helper});
-    if(action==='connect'){localStorage.setItem('sharedHelper',helper);el('site').open=false}
+    const result=await window.__TAURI__.core.invoke('session',{action,user,job,resources});
     let queue,mem,cpu;
     [state,job='',node='',port='',queue,mem,cpu]=result.split(' ');
     last=''; allocation='';
@@ -87,13 +80,13 @@ async function act(action){
     if(state==='OFF')last='';
   }catch(e){
     failed=true;el('error').textContent=String(e);el('error').hidden=false;
-    if(action==='connect')await window.__TAURI__.core.invoke('session',{action:'disconnect',user,job:'',resources:'',helper}).catch(()=>{});
+    if(action==='connect')await window.__TAURI__.core.invoke('session',{action:'disconnect',user,job:'',resources:''}).catch(()=>{});
   }finally{window.clearAuth?.();busy=false;draw()}
 }
 document.querySelector('form').onsubmit=e=>{e.preventDefault();act(state==='OFF'?'connect':'disconnect')};
 el('refresh').onclick=()=>act('status');
-el('primary').onclick=()=>act(state==='IDLE'?'start':'open');
-el('direct').onclick=()=>act('direct');
+el('primary').onclick=()=>act(state==='IDLE'?'start':state==='OPEN'?'open':'direct');
+el('relay').onclick=()=>act('open');
 el('end').onclick=()=>{confirming=true;draw()};
 el('cancel').onclick=()=>{confirming=false;draw()};
 el('stop').onclick=()=>act('end');

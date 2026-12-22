@@ -527,7 +527,7 @@ async fn forward(app:&tauri::AppHandle,login:Handle,user:&str,node:&str,socket:&
 }
 
 #[tauri::command]
-async fn session(app:tauri::AppHandle,action:String,user:String,job:String,resources:String,helper:String)->Result<String,String>{
+async fn session(app:tauri::AppHandle,action:String,user:String,job:String,resources:String)->Result<String,String>{
     let state=app.state::<NativeSshState>();
     if state.busy.swap(true,Ordering::SeqCst){return Err("Operation in progress".into())}
     let _guard=ActiveGuard(app.clone());
@@ -538,7 +538,7 @@ async fn session(app:tauri::AppHandle,action:String,user:String,job:String,resou
         !user.bytes().all(|b|b.is_ascii_alphanumeric()||b"_-".contains(&b)){return Err("Invalid username".into())}
     let req=request(&action,&resources,&job)?;
     let login=cached_login(&app,&user).await?;
-    let output=read_remote(&login,format!("{} {}",crate::helper_path(&helper)?,req)).await?;
+    let output=read_remote(&login,format!("{} {}",crate::HELPER,req)).await?;
     let mut rows=output.lines().filter_map(|s|s.strip_prefix("SV3 "));
     let row=rows.next().ok_or("No scVizIt status returned")?;
     if rows.next().is_some(){return Err("Ambiguous response".into())}

@@ -2,9 +2,9 @@ use std::{fs,os::unix::fs::PermissionsExt,process::{Command,Stdio},sync::{Arc,Mu
 use tauri::Manager;
 type Shared = Arc<Mutex<tempfile::TempDir>>;
 
-fn run(dir:&std::path::Path, action:&str,user:&str,job:&str,resources:&str,helper:&str)->Result<String,String>{
+fn run(dir:&std::path::Path, action:&str,user:&str,job:&str,resources:&str)->Result<String,String>{
     let result=Command::new("/bin/bash")
-        .env("SCVIZIT_HELPER",helper).env_remove("BASH_ENV").env("PATH","/usr/bin:/bin:/usr/sbin:/sbin")
+        .env("SCVIZIT_HELPER",crate::HELPER).env_remove("BASH_ENV").env("PATH","/usr/bin:/bin:/usr/sbin:/sbin")
         .arg(dir.join("session.sh")).arg(dir).args([action,user,job,resources])
         .stdin(Stdio::null()).output().map_err(|e|e.to_string())?;
     if !result.status.success(){
@@ -24,14 +24,14 @@ fn run(dir:&std::path::Path, action:&str,user:&str,job:&str,resources:&str,helpe
 }
 
 #[tauri::command]
-async fn session(action:String,user:String,job:String,resources:String,helper:String,state:tauri::State<'_,Shared>)->Result<String,String>{
+async fn session(action:String,user:String,job:String,resources:String,state:tauri::State<'_,Shared>)->Result<String,String>{
     if !matches!(action.as_str(),"connect"|"status"|"start"|"open"|"direct"|"end"|"disconnect"){
         return Err("Unknown action".into())
     }
     let shared=state.inner().clone();
     tauri::async_runtime::spawn_blocking(move||{
         let dir=shared.lock().map_err(|_|"Session lock failed".to_string())?;
-        run(dir.path(),&action,&user,&job,&resources,crate::helper_path(&helper)?)
+        run(dir.path(),&action,&user,&job,&resources)
     }).await.map_err(|e|e.to_string())?
 }
 pub fn launch(){
@@ -49,7 +49,7 @@ pub fn launch(){
         if let tauri::RunEvent::Exit=event {
             let state=handle.state::<Shared>();
             if let Ok(dir)=state.lock(){
-                let _=run(dir.path(),"disconnect","exit","","","/unused"); 
+                let _=run(dir.path(),"disconnect","exit","","");
                 let _=fs::remove_dir_all(dir.path());
             };
         }

@@ -29,6 +29,6 @@ footer{padding:13px 26px;border-top:1px solid #d8e1e7;font-size:12px}footer span
 select{display:block;width:100%;margin-top:7px;padding:9px 7px;font:14px -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:#153344;background:#fff;border:1px solid #a5b8c4;border-radius:5px;height:39px}
 #primary{margin-top:18px}#allocation{background:#eef4f7;padding:12px}#end{margin-top:15px}
 #direct{margin-top:12px}
-details{margin-top:14px}summary{color:#215a7e;cursor:pointer}#helper,dialog input{width:100%;margin-top:5px}
+dialog input{width:100%;margin-top:5px}
 dialog{width:min(420px,94vw);border:1px solid #bdccd4;border-radius:8px;padding:24px;color:#233745}
 dialog::backdrop{background:#112b3b59}dialog p{white-space:pre-wrap;overflow-wrap:anywhere}dialog .row{margin-top:20px}
