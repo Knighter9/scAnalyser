@@ -2,7 +2,7 @@ name: scVizIt desktop pilot
 on:
   push:
     branches: ['scvizit/desktop-pilot']
-    tags: ['scvizit-v0.6.2']
+    tags: ['scvizit-v0.6.3']
   workflow_dispatch:
 permissions:
   contents: read
@@ -92,7 +92,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   release:
-    if: github.ref == 'refs/tags/scvizit-v0.6.2'
+    if: github.ref == 'refs/tags/scvizit-v0.6.3'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -116,12 +116,12 @@ jobs:
         run: |
           set -euo pipefail
           for suffix in Windows-x64.exe macOS-arm64.dmg macOS-x64.dmg Linux-x64.deb Linux-arm64.deb Linux-x64.AppImage Linux-arm64.AppImage; do
-            file="scVizIt-0.6.2-$suffix"
+            file="scVizIt-0.6.3-$suffix"
             test -s "$file"
             sha256sum -c "$file.sha256"
           done
           cat *.sha256 > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-            --title "scVizIt Launcher 0.6.2 for UTSW BioHPC" \
-            --notes "Linux users can download the AppImage, enable Executable as Program in Properties and run it from Files. Ubuntu packages are also available. Connect on the institutional network or VPN using your own account. The shared installation is configured automatically. These builds lack institutional signing and Apple notarization." \
+            --title "scVizIt Launcher 0.6.3 for UTSW BioHPC" \
+            --notes "Keep the launcher open during analysis. Save results before quitting. New sessions expire after about 15 minutes offline. Linux users can download the AppImage, enable Executable as Program in Properties and run it from Files. Ubuntu packages are also available. Connect on the institutional network or VPN using your own account. The shared installation is configured automatically. These builds lack institutional signing and Apple notarization." \
             *.exe *.dmg *.deb *.AppImage SHA256SUMS.txt

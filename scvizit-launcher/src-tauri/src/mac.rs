@@ -31,8 +31,15 @@ async fn session(action:String,user:String,job:String,resources:String,state:tau
     let shared=state.inner().clone();
     tauri::async_runtime::spawn_blocking(move||{
         let dir=shared.lock().map_err(|_|"Session lock failed".to_string())?;
-        run(dir.path(),&action,&user,&job,&resources)
+        let row=run(dir.path(),&action,&user,&job,&resources)?;
+        crate::track(&user,&row);
+        Ok::<String,String>(row)
     }).await.map_err(|e|e.to_string())?
+}
+pub fn pulse(app:&tauri::AppHandle,user:&str,id:&str)->bool{
+    let state=app.state::<Shared>();
+    let Ok(dir)=state.lock() else{return false};
+    run(dir.path(),"pulse",user,id,"").is_ok_and(|s|s==format!("SV3 PULSE {id}"))
 }
 pub fn launch(){
     let dir=tempfile::Builder::new().prefix("sv-").tempdir_in("/tmp").expect("private directory");
@@ -43,9 +50,11 @@ pub fn launch(){
     fs::set_permissions(ask,fs::Permissions::from_mode(0o700)).unwrap();
     let state:Shared=Arc::new(Mutex::new(dir));
     let app=tauri::Builder::default().manage(state)
-        .invoke_handler(tauri::generate_handler![session])
+        .invoke_handler(tauri::generate_handler![session,crate::finish_quit])
         .build(tauri::generate_context!()).expect("scVizIt Launcher");
+    crate::heartbeat(app.handle().clone());
     app.run(|handle,event|{
+        crate::close_event(handle,&event);
         if let tauri::RunEvent::Exit=event {
             let state=handle.state::<Shared>();
             if let Ok(dir)=state.lock(){

@@ -1,1 +1,1 @@
-{"name":"scvizit-launcher","private":true,"version":"0.6.2","scripts":{"tauri":"tauri","build":"tauri build --bundles app"},"devDependencies":{"@tauri-apps/cli":"^2.0.0"}}
+{"name":"scvizit-launcher","private":true,"version":"0.6.3","scripts":{"tauri":"tauri","build":"tauri build --bundles app"},"devDependencies":{"@tauri-apps/cli":"^2.0.0"}}

@@ -52,7 +52,11 @@ request=status
 case "$action" in
 start)
     [[ "${5:-}" =~ ^[a-zA-Z0-9_-]+:(64|128|192|256|320|384|448)G:(1|2|3|4|8|12|16)$ ]] || fail "Invalid resource selection."
-    request="start ${5//:/ }";;
+    request="managed ${5//:/ }";;
+pulse)
+    [[ "$expected" =~ ^[0-9]+$ ]] || fail "Invalid session."
+    remote "$helper pulse $expected"
+    exit;;
 end)
     [[ "$expected" =~ ^[0-9]+$ ]] || fail "Invalid session."
     request="end $expected";;

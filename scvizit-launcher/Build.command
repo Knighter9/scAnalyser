@@ -2,8 +2,8 @@
 if [[ ${1:-} == --verify-dmg ]]; then
     set -euo pipefail
     shopt -s nullglob
-    images=(src-tauri/target/release/bundle/dmg/*_0.6.2_*.dmg)
-    [[ ${#images[@]} == 1 ]] || { echo "Expected exactly one 0.6.2 disk image"; exit 1; }
+    images=(src-tauri/target/release/bundle/dmg/*_0.6.3_*.dmg)
+    [[ ${#images[@]} == 1 ]] || { echo "Expected exactly one 0.6.3 disk image"; exit 1; }
     dmg=${images[0]}
     hdiutil verify "$dmg"
     mnt=$(mktemp -d "${TMPDIR:-/tmp}/scvizit-mount.XXXXXXXX")
@@ -18,8 +18,8 @@ if [[ ${1:-} == --verify-dmg ]]; then
     if grep -Eq 'linker-signed|Sealed Resources=none|Info.plist=not bound' <<< "$info"; then
         echo 'Incomplete bundle signature'; exit 1
     fi
-    [[ $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist") == 0.6.2 ]]
-    echo "PASS - verified 0.6.2 bundle inside $dmg"
+    [[ $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist") == 0.6.3 ]]
+    echo "PASS - verified 0.6.3 bundle inside $dmg"
     exit 0
 fi
 set -e

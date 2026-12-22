@@ -451,7 +451,7 @@ fn request(action:&str,resources:&str,job:&str)->Result<String,String>{
                 if !q.is_empty() && q.len()<=64 && q.bytes().all(|b|b.is_ascii_alphanumeric()||b"_-".contains(&b))
                     && matches!(*m,"64G"|"128G"|"192G"|"256G"|"320G"|"384G"|"448G")
                     && matches!(*c,"1"|"2"|"3"|"4"|"8"|"12"|"16"){
-                    return Ok(format!("start {q} {m} {c}"))
+                    return Ok(format!("managed {q} {m} {c}"))
                 }
             }
             Err("Invalid resource selection".into())
@@ -532,7 +532,7 @@ async fn session(app:tauri::AppHandle,action:String,user:String,job:String,resou
     if state.busy.swap(true,Ordering::SeqCst){return Err("Operation in progress".into())}
     let _guard=ActiveGuard(app.clone());
     if action=="disconnect"{
-        stop_native_tunnel(&app);clear_cached_login(&app);return Ok("OFF".into())
+        crate::track(&user,"OFF");stop_native_tunnel(&app);clear_cached_login(&app);return Ok("OFF".into())
     }
     if !(2..=32).contains(&user.len()) || !user.as_bytes()[0].is_ascii_alphabetic() ||
         !user.bytes().all(|b|b.is_ascii_alphanumeric()||b"_-".contains(&b)){return Err("Invalid username".into())}
@@ -545,6 +545,8 @@ async fn session(app:tauri::AppHandle,action:String,user:String,job:String,resou
     let fields:Vec<_>=row.split_whitespace().collect();
     if fields.len()<2{return Err("Malformed response".into())}
     let phase=fields[0];let id=fields[1];
+    if phase!="IDLE" && !digits(id){return Err("Invalid session ID".into())}
+    crate::track(&user,row);
     if phase!="READY"{
         stop_native_tunnel(&app);
         return Ok(row.to_owned())
@@ -568,12 +570,22 @@ async fn session(app:tauri::AppHandle,action:String,user:String,job:String,resou
     if opening {open::that(format!("http://127.0.0.1:{port}/")).map_err(|_|"Could not open browser")?;}
     Ok(format!("OPEN {id} {node} {port} {allocation}"))
 }
+pub async fn pulse(app:&tauri::AppHandle,user:&str,id:&str)->bool{
+    let state=app.state::<NativeSshState>();
+    let login=state.login.lock().ok().and_then(|x|x.as_ref()
+        .filter(|entry|entry.username==user).map(|entry|entry.ssh.clone()));
+    let Some(login)=login else{return false};
+    read_remote(&login,format!("{} pulse {id}",crate::HELPER)).await
+        .is_ok_and(|s|s.trim()==format!("SV3 PULSE {id}"))
+}
 pub fn launch(){
-    tauri::Builder::default().manage(NativeSshState::default())
-      .invoke_handler(tauri::generate_handler![session,native_ssh_reply])
+    let app=tauri::Builder::default().manage(NativeSshState::default())
+      .invoke_handler(tauri::generate_handler![session,native_ssh_reply,crate::finish_quit])
       .on_window_event(|w,e|if let tauri::WindowEvent::Destroyed=e{
           stop_native_tunnel(w.app_handle());clear_cached_login(w.app_handle());
-      }).run(tauri::generate_context!()).expect("scVizIt Launcher");
+      }).build(tauri::generate_context!()).expect("scVizIt Launcher");
+    crate::heartbeat(app.handle().clone());
+    app.run(|handle,event|crate::close_event(handle,&event));
 }
 #[cfg(test)]
 mod tests{

@@ -25,11 +25,17 @@
 <button id="primary" disabled>Launch scVizIt</button>
 <button id="relay" class="link" hidden>Use BioHPC relay instead</button>
 <button class="link" id="end" hidden>End session</button>
-<div id="confirm" hidden><p id="question"></p><div class="row"><button id="cancel">Keep session</button><button id="stop">End session</button></div></div>
+<p id="lease" role="alert" hidden>Heartbeat failed. Check your VPN and reconnect within 15 minutes to keep this job.</p>
+<dialog id="confirm" hidden aria-labelledby="confirmTitle" aria-describedby="question">
+<h2 id="confirmTitle">End scVizIt session?</h2>
+<p id="question"></p>
+<div class="row"><button id="cancel" autofocus>Cancel</button><button id="stop">End session</button></div>
+<button class="link" id="detach" hidden>Disconnect only</button>
+</dialog>
 <p id="error" role="alert" hidden></p>
 </section>
 </main>
-<footer>Closing the launcher disconnects the browser and leaves the job running.<span>UTSW pilot · 0.6.2</span></footer>
+<footer>Keep the launcher open. After 15 minutes offline, new sessions expire.<span>UTSW pilot · 0.6.3</span></footer>
 <dialog id="auth"><form id="authform" autocomplete="off">
 <h2 id="title"></h2><p id="message"></p><div id="fields"></div>
 <div class="row"><button type="button" id="dismiss">Cancel</button><button id="accept">Continue</button></div>

@@ -1,5 +1,5 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
-const ui={},get=k=>ui[k]??={dataset:{},replaceChildren(...list){this.items=list}};
+const ui={},get=k=>ui[k]??={dataset:{},showModal(){this.open=true},close(){this.open=false},focus(){this.focused=true},replaceChildren(...list){this.items=list}};
 const actions=[];
 const ctx={localStorage:{getItem:()=>"/test/bin/scvizit_v3.sh",setItem(){}},Option:class{constructor(v){this.value=v}},document:{getElementById:get,querySelector:get},window:{__TAURI__:{core:{invoke:async(_,a)=>{actions.push(a.action);if(a.action==='direct')throw Error('Compute sign-in canceled');return ({connect:'READY 10001 NodeA01',open:'OPEN 10001 NodeA01 22501',end:'STOPPING 10001',disconnect:'OFF'})[a.action]}}}},setTimeout(){},clearTimeout(){}};
 vm.runInNewContext(fs.readFileSync('ui/main.js','utf8'),ctx);
@@ -30,5 +30,35 @@ ui.memory.value='192G'; ui.queue.value='256GBv2'; ui.cpus.value='2';
 await ui.primary.onclick();
 assert.equal(sent.resources,'256GBv2:192G:2');
 assert.equal(ui.resources.hidden,true);
-console.log('PASS - UI transitions')
+await ctx.window.requestQuit();
+assert(ui.confirm.open && ui.cancel.focused);
+assert.equal(ui.stop.textContent,'End session and quit');
+ui.cancel.onclick();
+assert.equal(sent.action,'start');
+const calls=[];
+ctx.window.__TAURI__.core.invoke=async(name,a)=>{
+  calls.push([name,a?.action,a?.job]);
+  if(a?.action==='end')throw Error('Job changed');
+};
+await ctx.window.requestQuit();await ui.stop.onclick();
+assert.deepEqual(calls,[['session','end','124']]);
+assert.match(ui.error.textContent,/Job changed/);
+get('form').onsubmit({preventDefault(){}});
+assert.equal(ui.detach.hidden,false);ui.cancel.onclick();
+ctx.window.__TAURI__.core.invoke=async(name,a)=>{
+  calls.push([name,a?.action,a?.job]);
+  return a?.action==='end'?'STOPPING 124':'OFF';
+};
+await ctx.window.requestQuit();await ui.stop.onclick();
+assert.deepEqual(calls.slice(1).map(x=>x[1]||x[0]),['end','disconnect','finish_quit']);
+let resolve;
+ctx.window.__TAURI__.core.invoke=()=>new Promise(r=>resolve=r);
+const connecting=ctx.act('connect');
+await ctx.window.requestQuit();
+resolve('PENDING 456 - - 256GBv2 64G 4');await connecting;
+assert(ui.confirm.open);assert.match(ui.question.textContent,/456/);
+ui.cancel.onclick();
+ctx.window.leaseStatus('456',false);assert.equal(ui.lease.hidden,false);
+ctx.window.leaseStatus('456',true);assert.equal(ui.lease.hidden,true);
+console.log('PASS - UI, cancellation failure, pending job, disconnect, quit and heartbeat')
 })()

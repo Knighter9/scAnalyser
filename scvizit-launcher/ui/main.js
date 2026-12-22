@@ -30,6 +30,8 @@ el('queue').onchange=()=>memoryOptions(true);
 el('memory').onchange=()=>cpuOptions();
 let allocation='',last='';
 let state='OFF', job='', node='', port='', busy=false, timer, confirming=false, failed=false;
+let intent='', waitingToQuit=false, quitting=false, uncertain=false;
+window.leaseStatus=(id,ok)=>{if(job===id)el('lease').hidden=ok};
 const labels={OFF:'Disconnected',IDLE:'Ready to launch scVizIt',SUBMITTED:'Waiting for SLURM confirmation',PENDING:'Waiting for resources',STARTING:'Starting Shiny',READY:'Ready to open',OPEN:'Browser tunnel connected',STOPPING:'Ending session',COMPLETING:'Finishing session'};
 function draw(progress=''){
   clearTimeout(timer);
@@ -52,13 +54,22 @@ function draw(progress=''){
   el('primary').textContent=active?'Open scVizIt in browser':job?'Waiting for session…':'Launch scVizIt';
   el('relay').hidden=!(failed&&active&&!busy&&!confirming);
   el('end').hidden=confirming||!job||['COMPLETING','STOPPING'].includes(state);
-  el('end').disabled=busy||failed;
+  el('end').disabled=busy;
   el('confirm').hidden=!confirming;
-  el('question').textContent='End job '+job+'? Unsaved work in this session will be lost.';
+  if(confirming){
+    const dialog=el('confirm');
+    el('question').textContent='Job '+job+' will stop. Download any results you want to keep before continuing.'+
+      (intent==='disconnect'?' Disconnecting only gives new sessions up to 15 minutes to reconnect. Unsaved browser work may be lost.':'');
+    el('stop').textContent=({quit:'End session and quit',disconnect:'End and disconnect',end:'End session'})[intent];
+    el('detach').hidden=intent!=='disconnect';
+    if(!dialog.open)dialog.showModal();
+    el('cancel').focus();
+  }
   if(!busy&&!confirming&&!failed&&(job||state==='IDLE'))timer=setTimeout(()=>act('status'),active||!job?30000:6000);
 }
 async function act(action){
-  if(busy)return;
+  if(busy||confirming)return false;
+  let succeeded=false;
   const user=el('user').value.trim();
   if(!/^[a-zA-Z][a-zA-Z0-9_]{1,31}$/.test(user)){el('error').textContent='Enter your BioHPC username.';el('error').hidden=false;return}
   busy=true;confirming=false;failed=false;el('error').hidden=true;
@@ -66,28 +77,72 @@ async function act(action){
   try{
     const resources=['queue','memory','cpus'].map(k=>el(k).value).join(':');
     const result=await window.__TAURI__.core.invoke('session',{action,user,job,resources});
+    if(action==='end'&&result!=='STOPPING '+job)throw Error('Cancellation was not confirmed. Refresh before trying again.');
+    const previous=job;
     let queue,mem,cpu;
     [state,job='',node='',port='',queue,mem,cpu]=result.split(' ');
     last=''; allocation='';
     if(state==='IDLE'){
-      loadTiers(port);
+      const caps=port;
       if(job && job!=='-')last='No active scVizIt job. Last job '+job+' · '+(node==='UNKNOWN'?'outcome unavailable':node.replaceAll('_',' ').toLowerCase())+'.';
-      job=node=port='';
+      job=node=port='';loadTiers(caps);
     }
     if(node==='-')node='';
     if(port==='-')port='';
     if(queue&&mem&&cpu)allocation=queue+' · '+mem+' memory · '+cpu+' CPU'+(cpu==='1'?'':'s');
     if(state==='OFF')last='';
+    if(previous!==job||state==='STOPPING')el('lease').hidden=true;
+    uncertain=false;succeeded=true;
   }catch(e){
+    if(action==='start')uncertain=true;
     failed=true;el('error').textContent=String(e);el('error').hidden=false;
     if(action==='connect')await window.__TAURI__.core.invoke('session',{action:'disconnect',user,job:'',resources:''}).catch(()=>{});
   }finally{window.clearAuth?.();busy=false;draw()}
+  if(waitingToQuit){
+    waitingToQuit=false;
+    if(action!=='end'||succeeded)await window.requestQuit();
+  }
+  return succeeded;
 }
-document.querySelector('form').onsubmit=e=>{e.preventDefault();act(state==='OFF'?'connect':'disconnect')};
+function ask(mode){
+  if(confirming||busy||quitting)return;
+  intent=mode;confirming=true;draw();
+}
+function dismiss(){
+  confirming=false;el('confirm').close();draw();
+}
+async function leave(quit){
+  if(quitting)return;
+  quitting=true;
+  try{
+    if(state!=='OFF' && !(await act('disconnect')))return;
+    if(quit)await window.__TAURI__.core.invoke('finish_quit');
+  }finally{quitting=false}
+}
+window.requestQuit=async()=>{
+  if(quitting||confirming)return;
+  if(busy){waitingToQuit=true;return}
+  if(uncertain && !(await act('status')))return;
+  if(job&&!['STOPPING','COMPLETING'].includes(state))return ask('quit');
+  return leave(true);
+};
+document.querySelector('form').onsubmit=e=>{
+  e.preventDefault();
+  if(state==='OFF')return act('connect');
+  if(job&&!['STOPPING','COMPLETING'].includes(state))return ask('disconnect');
+  return leave(false);
+};
 el('refresh').onclick=()=>act('status');
 el('primary').onclick=()=>act(state==='IDLE'?'start':state==='OPEN'?'open':'direct');
 el('relay').onclick=()=>act('open');
-el('end').onclick=()=>{confirming=true;draw()};
-el('cancel').onclick=()=>{confirming=false;draw()};
-el('stop').onclick=()=>act('end');
+el('end').onclick=()=>ask('end');
+el('cancel').onclick=dismiss;
+el('confirm').oncancel=e=>{e.preventDefault();dismiss()};
+el('detach').onclick=()=>{dismiss();return leave(false)};
+el('stop').onclick=async()=>{
+  if(!confirming)return;
+  const next=intent;
+  dismiss();
+  if(await act('end') && next!=='end')await leave(next==='quit');
+};
 draw();

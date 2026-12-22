@@ -32,3 +32,4 @@ select{display:block;width:100%;margin-top:7px;padding:9px 7px;font:14px -apple-
 dialog input{width:100%;margin-top:5px}
 dialog{width:min(420px,94vw);border:1px solid #bdccd4;border-radius:8px;padding:24px;color:#233745}
 dialog::backdrop{background:#112b3b59}dialog p{white-space:pre-wrap;overflow-wrap:anywhere}dialog .row{margin-top:20px}
+#detach{margin-top:16px}#lease{color:#914522}#confirm[hidden]{display:none}

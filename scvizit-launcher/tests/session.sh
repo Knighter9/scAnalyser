@@ -18,8 +18,9 @@ case " $* " in
 *" -O exit "*) rm -f "$2";;
 *" -O forward "*) if [[ ! -e busy ]]; then touch busy; exit 1; fi;;
 *" -M "*) while [[ "$1" != -S ]]; do shift; done; touch "$2";;
+*"v3.sh pulse 10001 "*) echo "SV3 PULSE 10001";;
 *"v3.sh end 10001 "*) echo "$*" > cancelled; echo "SV3 STOPPING 10001";;
-*"v3.sh start 256GBv2 128G 3 "*) echo 'SV3 SUBMITTED 123';;
+*"v3.sh managed 256GBv2 128G 3 "*) echo 'SV3 SUBMITTED 123';;
 *"v3.sh status "*) cat fixture;;
 *) exit 99;;
 esac
@@ -30,6 +31,7 @@ run(){ bash src-tauri/src/session.sh "$tmp" "$1" example01 "${2:-}" 256GBv2:128G
 echo 'SV3 IDLE 10001 COMPLETED 256GBv2:64G:16,512GB:256G:16' > "$tmp/fixture"
 [[ $(run connect) == 'IDLE 10001 COMPLETED 256GBv2:64G:16,512GB:256G:16' ]]
 [[ $(run start) == 'SUBMITTED 123'* ]]
+[[ $(run pulse 10001) == "SV3 PULSE 10001" ]]
 echo 'SV3 STARTING 10001 NodeA01 - 256GBv2 64G 4' > "$tmp/fixture"
 [[ $(run status) == 'STARTING 10001 NodeA01 '* ]]
 echo 'SV3 READY 10001 NodeA01 /tmp/scvizit.Example1/app.sock 256GBv2 64G 4' > "$tmp/fixture"
