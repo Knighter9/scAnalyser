@@ -2,7 +2,7 @@ name: scVizIt desktop pilot
 on:
   push:
     branches: ['scvizit/desktop-pilot']
-    tags: ['scvizit-v0.6.0']
+    tags: ['scvizit-v0.6.1']
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,6 +43,9 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: cargo test --release --manifest-path src-tauri/Cargo.toml
       - run: npm run tauri -- build --bundles ${{ matrix.bundle }}
+      - name: Verify signed app inside disk image
+        if: runner.os == 'macOS'
+        run: bash Build.command --verify-dmg
       - run: node tools/stage.cjs ${{ matrix.target }} ${{ matrix.bundle }}
       - uses: actions/upload-artifact@v4
         with:
@@ -51,7 +54,7 @@ jobs:
           if-no-files-found: error
           retention-days: 30
   release:
-    if: github.ref == 'refs/tags/scvizit-v0.6.0'
+    if: github.ref == 'refs/tags/scvizit-v0.6.1'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -69,12 +72,12 @@ jobs:
         run: |
           set -euo pipefail
           for suffix in Windows-x64.exe macOS-arm64.dmg macOS-x64.dmg Linux-x64.deb Linux-arm64.deb; do
-            file="scVizIt-0.6.0-$suffix"
+            file="scVizIt-0.6.1-$suffix"
             test -s "$file"
             sha256sum -c "$file.sha256"
           done
           cat *.sha256 > SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-            --title "scVizIt Launcher 0.6.0 for UTSW BioHPC" \
+            --title "scVizIt Launcher 0.6.1 for UTSW BioHPC" \
             --notes "UTSW pilot. Connect on the institutional network or VPN using your own account. The shared installation is configured automatically. These builds lack institutional signing and Apple notarization." \
             *.exe *.dmg *.deb SHA256SUMS.txt
